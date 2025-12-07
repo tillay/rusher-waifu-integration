@@ -5,6 +5,7 @@ import org.rusherhack.client.api.RusherHackAPI;
 import org.rusherhack.client.api.feature.hud.ResizeableHudElement;
 import org.rusherhack.client.api.render.RenderContext;
 import org.rusherhack.client.api.render.graphic.TextureGraphic;
+import org.rusherhack.client.api.utils.ChatUtils;
 import org.rusherhack.core.notification.NotificationType;
 import org.rusherhack.core.setting.BooleanSetting;
 import org.rusherhack.core.setting.StringSetting;
@@ -19,7 +20,7 @@ public class WaifuHudElement extends ResizeableHudElement {
     private int imageWidth, imageHeight;
     private String lastLoadedPath = null;
     private javax.swing.JFileChooser activeChooser;
-    private double smartScale = 0.25;
+    private double smartScale;
 
     private final StringSetting waifuPath = new StringSetting("path", "unset");
     private final BooleanSetting chooseButton = new BooleanSetting("Choose file...", true);
@@ -29,8 +30,9 @@ public class WaifuHudElement extends ResizeableHudElement {
     public WaifuHudElement() {
         super("CustomImage");
         this.setDescription("Display any image (waifu) on your computer as a HUD element");
-        this.registerSettings(chooseButton, cancelButton, resetButton);
+        this.registerSettings(chooseButton, cancelButton, resetButton, waifuPath);
         cancelButton.setHidden(true);
+        waifuPath.setHidden(true);
 
         if (waifuPath.getValue().equals("unset")) {
             chooseButton.setDescription("Please choose an image file by clicking this button!");
@@ -77,7 +79,14 @@ public class WaifuHudElement extends ResizeableHudElement {
 
         this.resetButton.onChange((isTrue) -> {
             if (isTrue) return;
-            resetImagePos();
+            cancelButton.setValue(true);
+            double offset = Minecraft.getInstance().getWindow().getHeight() / 40d;
+            this.setStartX(offset);
+            this.setStartY(offset);
+            String prevPath = waifuPath.getValue();
+            smartScale = calcSmartScale();
+            this.reset();
+            waifuPath.setValue(prevPath);
             resetButton.setValue(true);
         });
 
@@ -89,7 +98,8 @@ public class WaifuHudElement extends ResizeableHudElement {
             if (waifuPath.getValue().equals("unset")) {
                 imageWidth = 1200;
                 imageHeight = 675;
-                resetImagePos();
+                this.setX(Minecraft.getInstance().getWindow().getWidth() / 4d);
+                this.setY(Minecraft.getInstance().getWindow().getHeight() / 4d);
                 return new TextureGraphic("default_waifu.jpg", imageWidth, imageHeight);
             }
 
@@ -104,7 +114,6 @@ public class WaifuHudElement extends ResizeableHudElement {
         } catch (Exception e) {
             if (!waifuPath.getValue().equals("unset")) {
                 String errorMsg = "Failed to load image " + file + ". Perhaps it is corrupted?";
-                this.getLogger().warn(errorMsg);
                 RusherHackAPI.getNotificationManager().send(NotificationType.ERROR, errorMsg);
                 waifuPath.setValue("unset");
             } else {
@@ -120,7 +129,6 @@ public class WaifuHudElement extends ResizeableHudElement {
     public void renderContent(RenderContext ctx, double mx, double my) {
         String path = waifuPath.getValue();
         File file = new File(path);
-
         if (!path.equals(lastLoadedPath)) {
             graphic = loadImageFile(file);
             lastLoadedPath = path;
@@ -137,16 +145,6 @@ public class WaifuHudElement extends ResizeableHudElement {
         double smartWidth = Minecraft.getInstance().getWindow().getWidth() / (imageWidth * 8d);
         double smartHeight = Minecraft.getInstance().getWindow().getHeight() / (imageHeight * 8d);
         return Math.min(smartWidth, smartHeight);
-    }
-
-    private void resetImagePos() {
-        double offset = Minecraft.getInstance().getWindow().getHeight() / 40d;
-        this.setStartX(offset);
-        this.setStartY(offset);
-        String prevPath = waifuPath.getValue();
-        smartScale = calcSmartScale();
-        this.reset();
-        waifuPath.setValue(prevPath);
     }
 
     @Override
