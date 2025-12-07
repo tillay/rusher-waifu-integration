@@ -1,5 +1,6 @@
 package org.tilley.waifu;
 
+import net.minecraft.client.Minecraft;
 import org.rusherhack.client.api.RusherHackAPI;
 import org.rusherhack.client.api.feature.hud.ResizeableHudElement;
 import org.rusherhack.client.api.render.RenderContext;
@@ -18,15 +19,17 @@ public class WaifuHudElement extends ResizeableHudElement {
     private int imageWidth, imageHeight;
     private String lastLoadedPath = null;
     private javax.swing.JFileChooser activeChooser;
+    private double smartScale = 0.25;
 
     private final StringSetting waifuPath = new StringSetting("path", "unset");
     private final BooleanSetting chooseButton = new BooleanSetting("Choose file...", true);
     private final BooleanSetting cancelButton = new BooleanSetting("Cancel...", false);
+    private final BooleanSetting resetButton = new BooleanSetting("Reset Position", true);
 
     public WaifuHudElement() {
-        super("WaifuHudElement");
-        this.setDescription("Display any image on your computer as a HUD element");
-        this.registerSettings(chooseButton, cancelButton);
+        super("CustomImage");
+        this.setDescription("Display any image (waifu) on your computer as a HUD element");
+        this.registerSettings(chooseButton, cancelButton, resetButton);
         cancelButton.setHidden(true);
 
         if (waifuPath.getValue().equals("unset")) {
@@ -72,6 +75,11 @@ public class WaifuHudElement extends ResizeableHudElement {
             cancelButton.setValue(false);
         });
 
+        this.resetButton.onChange((isTrue) -> {
+            if (isTrue) return;
+            resetImagePos();
+            resetButton.setValue(true);
+        });
 
     }
 
@@ -81,6 +89,7 @@ public class WaifuHudElement extends ResizeableHudElement {
             if (waifuPath.getValue().equals("unset")) {
                 imageWidth = 1200;
                 imageHeight = 675;
+                resetImagePos();
                 return new TextureGraphic("default_waifu.jpg", imageWidth, imageHeight);
             }
 
@@ -115,22 +124,39 @@ public class WaifuHudElement extends ResizeableHudElement {
         if (!path.equals(lastLoadedPath)) {
             graphic = loadImageFile(file);
             lastLoadedPath = path;
+            smartScale = calcSmartScale();
         }
+
 
         if (graphic != null) {
             this.getRenderer().drawGraphicRectangle(graphic, 0, 0, getWidth(), getHeight());
         }
     }
 
+    private double calcSmartScale() {
+        double smartWidth = Minecraft.getInstance().getWindow().getWidth() / (imageWidth * 8d);
+        double smartHeight = Minecraft.getInstance().getWindow().getHeight() / (imageHeight * 8d);
+        return Math.min(smartWidth, smartHeight);
+    }
+
+    private void resetImagePos() {
+        double offset = Minecraft.getInstance().getWindow().getHeight() / 40d;
+        this.setStartX(offset);
+        this.setStartY(offset);
+        String prevPath = waifuPath.getValue();
+        smartScale = calcSmartScale();
+        this.reset();
+        waifuPath.setValue(prevPath);
+    }
 
     @Override
     public double getWidth() {
-        return (double) imageWidth / 4;
+        return imageWidth * smartScale;
     }
 
     @Override
     public double getHeight() {
-        return (double) imageHeight / 4;
+        return imageHeight * smartScale;
     }
 
 }
